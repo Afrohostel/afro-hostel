@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Afro Hostel · Ocupación</title>
+<meta name="theme-color" content="#FBF6EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Afro Hostel">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#FBF6EE; --card:#FFFFFF; --ink:#2A1E17; --muted:#8A7A6E; --line:#EADFD1;
+  --terra:#C4572E; --terra-d:#9E4321; --mustard:#E0A526; --green:#2F6B4F;
+  --booking:#1F4E9C; --airbnb:#E0565B; --directa:#2F6B4F;
+  --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh;
+  padding-top:env(safe-area-inset-top);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+header{padding:16px 18px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:38px;height:38px;border-radius:50%;background:conic-gradient(var(--terra) 0 33%,var(--mustard) 0 66%,var(--green) 0);display:grid;place-items:center}
+.logo span{width:24px;height:24px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-family:Fraunces;font-size:13px;color:var(--terra)}
+h1{font-family:Fraunces,serif;font-size:21px;line-height:1}
+.sub{font-size:12px;color:var(--muted);margin-top:3px}
+.demo{font-size:11px;background:#FFF1D6;color:#8A5A00;border-radius:20px;padding:4px 10px;font-weight:700}
+main{padding:0 14px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:8px}
+.between{justify-content:space-between}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+.btn{background:var(--terra);color:#fff;border-radius:12px;padding:12px 16px;font-weight:700;font-size:15px}
+.btn:active{background:var(--terra-d)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:#B3261E}
+.icon-btn{width:38px;height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:18px;display:grid;place-items:center}
+/* Calendario */
+.calnav{display:flex;align-items:center;justify-content:space-between;margin:4px 0 10px}
+.calnav .t{font-weight:700;font-size:15px;text-transform:capitalize}
+.legend{display:flex;gap:12px;font-size:12px;color:var(--muted);margin-bottom:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.calwrap{display:flex;background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.rooms{flex:0 0 74px;border-right:1px solid var(--line);background:#FFFCF7;z-index:2}
+.rooms .h,.rooms .rn{height:54px;display:flex;align-items:center;padding:0 10px;font-size:12px;font-weight:700}
+.rooms .h{height:46px;color:var(--muted);font-weight:500;border-bottom:1px solid var(--line)}
+.rooms .rn{border-bottom:1px solid var(--line)}
+.rooms .rn:last-child{border-bottom:none}
+.grid{overflow-x:auto;flex:1;scroll-snap-type:x proximity}
+.days,.lane{display:grid;grid-auto-flow:column;grid-auto-columns:46px}
+.days{height:46px;border-bottom:1px solid var(--line)}
+.day{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--muted);border-right:1px solid #F3ECE2;scroll-snap-align:start}
+.day b{font-size:15px;color:var(--ink)}
+.day.today b{background:var(--terra);color:#fff;border-radius:50%;width:26px;height:26px;display:grid;place-items:center}
+.day.we{background:#FFF8EE}
+.lane{height:54px;border-bottom:1px solid var(--line);position:relative}
+.lane:last-child{border-bottom:none}
+.cell{grid-row:1;border-right:1px solid #F3ECE2}
+.cell.we{background:#FFF8EE}
+.bar{grid-row:1;z-index:1;margin:8px 3px;border-radius:9px;color:#fff;font-size:11.5px;font-weight:700;padding:0 8px;
+  display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+.bar.cut-l{border-top-left-radius:0;border-bottom-left-radius:0;margin-left:0}
+.bar.cut-r{border-top-right-radius:0;border-bottom-right-radius:0;margin-right:0}
+.bar .dot{width:7px;height:7px;border-radius:50%;background:var(--mustard);margin-right:6px;flex:0 0 auto}
+.Directa{background:var(--directa)}.Booking{background:var(--booking)}.Airbnb{background:var(--airbnb)}
+.hint{font-size:12px;color:var(--muted);margin:10px 2px}
+.occ{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.occ div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.occ b{display:block;font-size:19px;font-family:Fraunces}
+.occ span{font-size:11px;color:var(--muted)}
+/* Hoy */
+.daypick{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.daypick input{flex:1}
+.sec{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:16px 2px 8px}
+.item{display:flex;align-items:center;gap:12px;padding:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.item .ch{width:6px;align-self:stretch;border-radius:4px}
+.item .info{flex:1;min-width:0}
+.item .nm{font-weight:700;font-size:15px}
+.item .meta{font-size:12.5px;color:var(--muted);margin-top:2px}
+.pill{font-size:11px;font-weight:700;border-radius:20px;padding:3px 8px;white-space:nowrap}
+.pill.debe{background:#FDE7E1;color:#A33A17}
+.pill.ok{background:#E2F1E8;color:#24573F}
+.empty{font-size:13px;color:var(--muted);padding:12px;border:1px dashed var(--line);border-radius:12px;text-align:center}
+.check{border-radius:10px;border:2px solid var(--line);padding:6px 9px;font-size:12px;font-weight:700;color:var(--muted);background:#fff;flex:0 0 auto;white-space:nowrap}
+.check.on{background:var(--green);border-color:var(--green);color:#fff}
+.wa{display:inline-flex;align-items:center;gap:5px;background:#25D366;color:#fff;border-radius:20px;padding:5px 11px;font-size:12.5px;font-weight:700;text-decoration:none;margin-top:6px}
+.wa svg{width:14px;height:14px}
+.wa.big{padding:10px 14px;font-size:14px;margin:0 0 12px}
+a.tel{color:var(--terra);text-decoration:none;font-weight:700}
+/* Reservas */
+.search{width:100%;margin-bottom:10px}
+.chips{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* Form */
+input,select,textarea{font-family:inherit;font-size:16px;width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+textarea{resize:vertical;min-height:60px}
+label{font-size:12.5px;font-weight:700;color:var(--muted);display:block;margin-bottom:5px}
+.f{margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{border:1px solid var(--line);border-radius:10px;padding:10px 4px;font-size:14px;font-weight:700;background:#fff}
+.seg button.on{color:#fff;border-color:transparent}
+.seg button.on.Directa{background:var(--directa)}.seg button.on.Booking{background:var(--booking)}.seg button.on.Airbnb{background:var(--airbnb)}
+.summary{background:#FFF8EE;border-radius:12px;padding:12px;font-size:14px;margin-bottom:12px}
+.summary .row{justify-content:space-between;padding:3px 0}
+.summary .tot{font-weight:700;font-size:16px;border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+.err{background:#FDE7E1;color:#A33A17;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px;display:none}
+.sheet-bg{position:fixed;inset:0;background:rgba(42,30,23,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;
+  padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.sheet h2{font-family:Fraunces;font-size:20px}
+.grab{width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.actions{display:flex;gap:8px;margin-top:6px}
+.actions .btn{flex:1}
+/* Nav */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;z-index:10;
+  padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;padding:10px 0 9px;font-size:11.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:500}
+nav button svg{width:22px;height:22px}
+nav button.on{color:var(--terra);font-weight:700}
+.fab{position:fixed;right:18px;bottom:calc(88px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;
+  background:var(--terra);color:#fff;font-size:30px;box-shadow:0 6px 16px rgba(196,87,46,.4);z-index:11;display:grid;place-items:center}
+.toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;
+  padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login form{width:100%;max-width:360px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px 20px}
+.login .brand{justify-content:center;margin-bottom:22px}
+.login .btn{width:100%;margin-top:6px}
+.login .btn:disabled,.btn:disabled{opacity:.6}
+.loader{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px;display:none}
+.who{font-size:11px;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.menu{position:absolute;right:18px;top:62px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px;z-index:15;display:none;min-width:190px}
+.menu.on{display:block}
+.menu .who{max-width:none;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.menu button{width:100%;text-align:left;padding:10px;border-radius:8px;font-size:14px;font-weight:700;color:#A33A17}
+.menu button:hover{background:#FDE7E1}
+header{position:relative}
+@media (min-width:700px){main{max-width:900px;margin:0 auto}header{max-width:900px;margin:0 auto}}
+</style>
+</head>
+<body>
+<div class="login" id="loginView" style="display:none">
+  <form id="loginForm" autocomplete="on">
+    <div class="brand row">
+      <div class="logo"><span>A</span></div>
+      <div><h1>Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
+    </div>
+    <div class="err" id="loginErr"></div>
+    <div class="f"><label>Correo</label><input id="lEmail" type="email" autocomplete="username" required></div>
+    <div class="f"><label>Contraseña</label><input id="lPass" type="password" autocomplete="current-password" required></div>
+    <button class="btn" id="loginBtn" type="submit">Entrar</button>
+  </form>
+</div>
+<div id="appView" style="display:none">
+<header>
+  <div class="brand">
+    <div class="logo"><span>A</span></div>
+    <div><h1>Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
+  </div>
+  <button class="icon-btn" id="logout" aria-label="Cuenta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
+  <div class="menu" id="menu"><div class="who" id="who"></div><button id="doLogout">Cerrar sesión</button></div>
+</header>
+
+<main>
+  <div class="loader" id="loader">Cargando reservas…</div>
+  <!-- CALENDARIO -->
+  <section class="view on" id="v-cal">
+    <div class="calnav">
+      <button class="icon-btn" id="prev" aria-label="Semana anterior">‹</button>
+      <div class="t" id="calTitle"></div>
+      <div class="row">
+        <button class="icon-btn" id="goToday" aria-label="Hoy" style="font-size:12px;width:auto;padding:0 10px">Hoy</button>
+        <button class="icon-btn" id="next" aria-label="Semana siguiente">›</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span><i class="Directa"></i>Directa</span><span><i class="Booking"></i>Booking</span><span><i class="Airbnb"></i>Airbnb</span>
+      <span><i style="background:var(--mustard);border-radius:50%"></i>Debe saldo</span>
+    </div>
+    <div class="calwrap">
+      <div class="rooms" id="roomCol"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="hint">Toca un día vacío para crear una reserva, o una reserva para editarla. Desliza para ver más días.</div>
+    <div class="occ" id="occ"></div>
+  </section>
+
+  <!-- HOY -->
+  <section class="view" id="v-hoy">
+    <div class="daypick">
+      <button class="icon-btn" id="hPrev">‹</button>
+      <input type="date" id="hDate">
+      <button class="icon-btn" id="hNext">›</button>
+    </div>
+    <div id="hoyBody"></div>
+  </section>
+
+  <!-- RESERVAS -->
+  <section class="view" id="v-res">
+    <input class="search" id="q" placeholder="Buscar huésped o teléfono…">
+    <div class="chips" id="chips"></div>
+    <div id="resList"></div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="Nueva reserva">+</button>
+
+<nav>
+  <button class="on" data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+  <button data-v="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoy</button>
+  <button data-v="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Reservas</button>
+</nav>
+</div>
+
+<!-- Formulario -->
+<div class="sheet-bg" id="sheetBg">
+  <form class="sheet" id="form" autocomplete="off">
+    <div class="grab"></div>
+    <div class="row between" style="margin-bottom:14px">
+      <h2 id="fTitle">Nueva reserva</h2>
+      <button type="button" class="icon-btn" id="fClose" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="err" id="fErr"></div>
+    <div class="f"><label>Huésped</label><input id="fName" required placeholder="Nombre completo"></div>
+    <div class="two">
+      <div class="f"><label>Teléfono / WhatsApp</label><input id="fPhone" type="tel" placeholder="300 000 0000"></div>
+      <div class="f"><label>Personas</label><input id="fPax" type="number" min="1" max="10" value="2"></div>
+    </div>
+    <div id="fWa"></div>
+    <div class="f"><label>Habitación</label><div class="seg" id="fRoom"></div></div>
+    <div class="two">
+      <div class="f"><label>Llegada</label><input id="fIn" type="date" required></div>
+      <div class="f"><label>Salida</label><input id="fOut" type="date" required></div>
+    </div>
+    <div class="f"><label>Canal</label><div class="seg" id="fCh"></div></div>
+    <div class="two">
+      <div class="f"><label>Valor por noche</label><input id="fRate" inputmode="numeric" placeholder="0"></div>
+      <div class="f"><label>Abono recibido</label><input id="fPaid" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div class="summary" id="fSum"></div>
+    <div class="f"><label>Notas</label><textarea id="fNotes" placeholder="Hora de llegada, pedidos especiales…"></textarea></div>
+    <div class="actions" id="fActions">
+      <button type="button" class="btn ghost" id="fDel" style="display:none;flex:0 0 auto">Eliminar</button>
+      <button type="submit" class="btn" id="fSave">Guardar</button>
+    </div>
+    <div class="actions" id="fConfirm" style="display:none">
+      <button type="button" class="btn ghost" id="fNo">Cancelar</button>
+      <button type="button" class="btn danger" id="fYes">Sí, eliminar</button>
+    </div>
+  </form>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+const SUPABASE_URL = 'https://horblboqaxxgrrrccdty.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_3YJh1mMcIsGq33H-ms-7og_CWH_Tf7-';
+const CHANNELS = ['Directa','Booking','Airbnb'];
+const DAYS_SHOWN = 21;
+const $ = id => document.getElementById(id);
+
+if (!window.supabase) {
+  document.body.innerHTML = '<div style="padding:40px;font-family:sans-serif;text-align:center">No se pudo cargar la conexión. Revisa el internet y recarga la página.</div>';
+  return;
+}
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* ---------- fechas ---------- */
+const pad = n => String(n).padStart(2,'0');
+const iso = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d); };
+const addDays = (s,n) => { const d = parse(s); d.setDate(d.getDate()+n); return iso(d); };
+const diff = (a,b) => Math.round((parse(b)-parse(a))/864e5);
+let TODAY = iso(new Date());
+const fmtDay = s => { const t = parse(s).toLocaleDateString('es-CO',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,''); return t.charAt(0).toUpperCase()+t.slice(1); };
+const money = n => '$' + Math.round(n||0).toLocaleString('es-CO');
+const num = s => Number(String(s||'').replace(/[^\d]/g,'')) || 0;
+
+/* ---------- datos ---------- */
+let ROOMS = [];
+let state = { res: [], clean: {} };
+const fromDb = x => ({ id:x.id, room:x.room_id, in:x.check_in, out:x.check_out, name:x.guest_name, phone:x.phone||'',
+  pax:x.pax||1, ch:x.channel, rate:x.rate||0, paid:x.paid||0, notes:x.notes||'' });
+const toDb = r => ({ room_id:r.room, check_in:r.in, check_out:r.out, guest_name:r.name, phone:r.phone,
+  pax:r.pax, channel:r.ch, rate:r.rate, paid:r.paid, notes:r.notes });
+const nights = r => diff(r.in, r.out);
+const total = r => nights(r) * (r.rate||0);
+const saldo = r => Math.max(0, total(r) - (r.paid||0));
+const roomName = id => (ROOMS.find(x=>x.id===id)||{}).name || '';
+
+let loading = false, reloadAgain = false;
+async function loadAll(){
+  if (loading) { reloadAgain = true; return; }
+  loading = true;
+  try {
+    const [a,b,c] = await Promise.all([
+      sb.from('rooms').select('*').order('id'),
+      sb.from('reservations').select('*'),
+      sb.from('cleaning').select('*')
+    ]);
+    const err = a.error || b.error || c.error;
+    if (err) throw err;
+    ROOMS = a.data.map(x => ({id:x.id, name:x.name}));
+    state.res = b.data.map(fromDb);
+    state.clean = {};
+    c.data.forEach(x => state.clean[x.day+'_'+x.room_id] = true);
+    TODAY = iso(new Date());
+    $('loader').style.display = 'none';
+    render();
+  } catch(e) {
+    $('loader').textContent = 'No se pudieron cargar los datos. Revisa el internet.';
+    toast('Error al cargar datos');
+  } finally {
+    loading = false;
+    if (reloadAgain) { reloadAgain = false; loadAll(); }
+  }
+}
+let rt = null, debounce;
+const scheduleLoad = () => { clearTimeout(debounce); debounce = setTimeout(loadAll, 300); };
+
+/* ---------- sesión ---------- */
+let inside = false;
+function enter(session){
+  $('who').textContent = session.user.email || '';
+  $('loginView').style.display = 'none';
+  $('appView').style.display = 'block';
+  if (inside) return;
+  inside = true;
+  $('loader').style.display = 'block';
+  loadAll();
+  rt = sb.channel('cambios-hostal')
+    .on('postgres_changes', {event:'*', schema:'public', table:'reservations'}, scheduleLoad)
+    .on('postgres_changes', {event:'*', schema:'public', table:'cleaning'}, scheduleLoad)
+    .subscribe();
+}
+function leave(){
+  inside = false;
+  if (rt) { sb.removeChannel(rt); rt = null; }
+  state = {res:[], clean:{}};
+  $('appView').style.display = 'none';
+  $('loginView').style.display = 'flex';
+}
+sb.auth.onAuthStateChange((ev, session) => { session ? enter(session) : leave(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && inside) loadAll(); });
+
+$('loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const btn = $('loginBtn'); btn.disabled = true; btn.textContent = 'Entrando…'; $('loginErr').style.display = 'none';
+  const { error } = await sb.auth.signInWithPassword({ email: $('lEmail').value.trim(), password: $('lPass').value });
+  btn.disabled = false; btn.textContent = 'Entrar';
+  if (error) {
+    $('loginErr').textContent = /invalid/i.test(error.message) ? 'Correo o contraseña incorrectos.' : 'No se pudo entrar: ' + error.message;
+    $('loginErr').style.display = 'block';
+  } else { $('lPass').value = ''; }
+};
+$('logout').onclick = () => { $('menu').classList.toggle('on'); };
+$('doLogout').onclick = async () => { $('menu').classList.remove('on'); await sb.auth.signOut(); };
+document.addEventListener('click', e => { if (!e.target.closest('#logout') && !e.target.closest('#menu')) $('menu').classList.remove('on'); });
+
+/* ---------- navegación ---------- */
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.v));
+function show(v){
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id==='v-'+v));
+  render();
+}
+
+/* ---------- calendario ---------- */
+let start = addDays(TODAY, -2);
+$('prev').onclick = () => { start = addDays(start,-7); renderCal(); };
+$('next').onclick = () => { start = addDays(start,7); renderCal(); };
+$('goToday').onclick = () => { start = addDays(TODAY,-2); renderCal(); };
+
+function renderCal(){
+  const end = addDays(start, DAYS_SHOWN);
+  const a = parse(start), b = parse(addDays(end,-1));
+  const M = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const t1 = M[a.getMonth()] + (a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():''), t2 = M[b.getMonth()]+' '+b.getFullYear();
+  $('calTitle').textContent = a.getMonth()===b.getMonth() ? t2 : t1+' – '+t2;
+
+  $('roomCol').innerHTML = '<div class="h">Hab.</div>' + ROOMS.map(r=>`<div class="rn">${esc(r.name)}</div>`).join('');
+  const days = [];
+  for (let i=0;i<DAYS_SHOWN;i++) days.push(addDays(start,i));
+  const we = s => { const w = parse(s).getDay(); return w===0||w===6||w===5; };
+  let html = '<div class="days">' + days.map(d => {
+    const p = parse(d);
+    return `<div class="day ${d===TODAY?'today':''} ${we(d)?'we':''}">${p.toLocaleDateString('es-CO',{weekday:'narrow'})}<b>${p.getDate()}</b></div>`;
+  }).join('') + '</div>';
+
+  ROOMS.forEach(room => {
+    html += '<div class="lane">';
+    days.forEach((d,i) => html += `<div class="cell ${we(d)?'we':''}" data-room="${room.id}" data-day="${d}" style="grid-column:${i+1}"></div>`);
+    state.res.filter(r => r.room===room.id && r.out>start && r.in<end).forEach(r => {
+      const s = Math.max(0, diff(start, r.in)), e = Math.min(DAYS_SHOWN, diff(start, r.out));
+      const cl = (r.in<start?' cut-l':'') + (r.out>end?' cut-r':'');
+      html += `<div class="bar ${r.ch}${cl}" data-id="${r.id}" style="grid-column:${s+1} / ${e+1}">${saldo(r)>0?'<span class="dot"></span>':''}${esc(r.name.split(' ')[0])}</div>`;
+    });
+    html += '</div>';
+  });
+  $('grid').innerHTML = html;
+  $('grid').querySelectorAll('.cell').forEach(c => c.onclick = () => openForm(null, {room:+c.dataset.room, in:c.dataset.day}));
+  $('grid').querySelectorAll('.bar').forEach(c => c.onclick = () => openForm(c.dataset.id));
+
+  const from = TODAY, to = addDays(TODAY,14);
+  let occN = 0;
+  state.res.forEach(r => { const s = r.in>from?r.in:from, e = r.out<to?r.out:to; if (e>s) occN += diff(s,e); });
+  const pct = ROOMS.length ? Math.round(occN / (14*ROOMS.length) * 100) : 0;
+  const tonight = state.res.filter(r => r.in<=TODAY && r.out>TODAY).length;
+  const pend = state.res.filter(r => r.out>=TODAY).reduce((a,r)=>a+saldo(r),0);
+  $('occ').innerHTML = `<div><b>${tonight}/${ROOMS.length}</b><span>Ocupadas hoy</span></div>
+    <div><b>${pct}%</b><span>Ocupación 14 días</span></div>
+    <div><b style="font-size:15px;line-height:23px">${money(pend)}</b><span>Saldos por cobrar</span></div>`;
+}
+
+/* ---------- hoy ---------- */
+let hDay = TODAY;
+$('hDate').onchange = e => { if (e.target.value) { hDay = e.target.value; renderHoy(); } };
+$('hPrev').onclick = () => { hDay = addDays(hDay,-1); renderHoy(); };
+$('hNext').onclick = () => { hDay = addDays(hDay,1); renderHoy(); };
+
+function itemHTML(r, extra){
+  const s = saldo(r);
+  return `<div class="item" data-id="${r.id}">
+    <div class="ch ${r.ch}"></div>
+    <div class="info"><div class="nm">${esc(r.name)}</div>
+      <div class="meta">${esc(roomName(r.room))} · ${nights(r)} noche${nights(r)>1?'s':''} · ${r.pax||1} pers · ${r.ch}</div>
+      ${r.phone?`<div>${waLink(r.phone)}</div>`:''}
+      ${r.notes?`<div class="meta">📝 ${esc(r.notes)}</div>`:''}
+    </div>
+    ${extra||''}
+    ${s>0?`<span class="pill debe">Debe ${money(s)}</span>`:`<span class="pill ok">Pagado</span>`}
+  </div>`;
+}
+function renderHoy(){
+  $('hDate').value = hDay;
+  const arr = state.res.filter(r => r.in===hDay);
+  const dep = state.res.filter(r => r.out===hDay);
+  const inh = state.res.filter(r => r.in<hDay && r.out>hDay);
+  const free = ROOMS.filter(rm => !state.res.some(r => r.room===rm.id && r.in<=hDay && r.out>hDay));
+  const label = hDay===TODAY ? 'Hoy' : fmtDay(hDay);
+  let h = `<div class="card row between"><div><div style="font-weight:700;font-size:17px">${label}</div>
+    <div class="sub">${arr.length} llegada${arr.length!==1?'s':''} · ${dep.length} salida${dep.length!==1?'s':''} · ${free.length} libre${free.length!==1?'s':''}</div></div></div>`;
+  h += '<div class="sec">Llegan</div>' + (arr.length ? arr.map(r=>itemHTML(r)).join('') : '<div class="empty">Nadie llega este día</div>');
+  h += '<div class="sec">Salen · limpieza</div>' + (dep.length ? dep.map(r => {
+    const k = hDay+'_'+r.room, on = !!state.clean[k];
+    return itemHTML(r, `<button class="check ${on?'on':''}" data-room="${r.room}" data-day="${hDay}">${on?'Aseo hecho ✓':'Por asear'}</button>`);
+  }).join('') : '<div class="empty">Nadie sale este día</div>');
+  h += '<div class="sec">Hospedados</div>' + (inh.length ? inh.map(r=>itemHTML(r)).join('') : '<div class="empty">Sin huéspedes que continúan</div>');
+  h += '<div class="sec">Libres esta noche</div>' + (free.length ? `<div class="card">${free.map(f=>`<span class="chip" style="display:inline-block;margin:2px">${esc(f.name)}</span>`).join('')}</div>` : '<div class="empty">Lleno 🎉</div>');
+  $('hoyBody').innerHTML = h;
+  bindItems($('hoyBody'));
+  $('hoyBody').querySelectorAll('.check').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const room = +b.dataset.room, day = b.dataset.day, k = day+'_'+room, was = !!state.clean[k];
+    state.clean[k] = !was; renderHoy();
+    const res = was
+      ? await sb.from('cleaning').delete().match({room_id:room, day})
+      : await sb.from('cleaning').upsert({room_id:room, day});
+    if (res.error) { state.clean[k] = was; renderHoy(); toast('No se pudo guardar el aseo'); }
+  });
+}
+
+/* ---------- lista ---------- */
+let filter = 'proximas';
+const FILTERS = {proximas:'Próximas', saldo:'Con saldo', pasadas:'Pasadas', todas:'Todas'};
+$('q').oninput = renderList;
+function renderList(){
+  $('chips').innerHTML = Object.entries(FILTERS).map(([k,v]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${v}</button>`).join('');
+  $('chips').querySelectorAll('.chip').forEach(c => c.onclick = () => { filter = c.dataset.f; renderList(); });
+  const q = $('q').value.trim().toLowerCase();
+  let list = state.res.filter(r => !q || r.name.toLowerCase().includes(q) || (r.phone||'').includes(q));
+  if (filter==='proximas') list = list.filter(r => r.out>=TODAY);
+  if (filter==='saldo') list = list.filter(r => saldo(r)>0);
+  if (filter==='pasadas') list = list.filter(r => r.out<TODAY);
+  list.sort((a,b) => filter==='pasadas' ? b.in.localeCompare(a.in) : a.in.localeCompare(b.in));
+  $('resList').innerHTML = list.length ? list.map(r => {
+    const s = saldo(r);
+    return `<div class="item" data-id="${r.id}"><div class="ch ${r.ch}"></div>
+      <div class="info"><div class="nm">${esc(r.name)}</div>
+      <div class="meta">${fmtDay(r.in)} → ${fmtDay(r.out)}</div>
+      <div class="meta">${esc(roomName(r.room))} · ${r.ch} · Total ${money(total(r))}</div>${r.phone?`<div>${waLink(r.phone)}</div>`:''}</div>
+      ${s>0?`<span class="pill debe">Debe ${money(s)}</span>`:`<span class="pill ok">Pagado</span>`}</div>`;
+  }).join('') : '<div class="empty">No hay reservas aquí</div>';
+  bindItems($('resList'));
+}
+function bindItems(root){ root.querySelectorAll('.item[data-id]').forEach(el => el.onclick = e => { if (e.target.closest('a')) return; openForm(el.dataset.id); }); }
+
+/* ---------- formulario ---------- */
+let editId = null, fRoom = 1, fCh = 'Directa', busy = false;
+function seg(el, items, cur, cb, colorize){
+  el.innerHTML = items.map(([v,l]) => `<button type="button" data-v="${v}" class="${String(v)===String(cur)?'on '+(colorize?v:''):''}" style="${String(v)===String(cur)&&!colorize?'background:var(--terra)':''}">${esc(l)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { cb(b.dataset.v); });
+}
+function drawSegs(){
+  seg($('fRoom'), ROOMS.map(r=>[r.id,r.name]), fRoom, v => { fRoom = +v; drawSegs(); });
+  seg($('fCh'), CHANNELS.map(c=>[c,c]), fCh, v => { fCh = v; drawSegs(); }, true);
+}
+function openForm(id, preset){
+  editId = id; $('fErr').style.display='none';
+  $('fActions').style.display='flex'; $('fConfirm').style.display='none';
+  const r = id ? state.res.find(x=>x.id===id) : null;
+  $('fTitle').textContent = r ? 'Editar reserva' : 'Nueva reserva';
+  $('fDel').style.display = r ? 'block' : 'none';
+  const p = preset || {};
+  $('fName').value = r?r.name:''; $('fPhone').value = r?r.phone:''; $('fPax').value = r?r.pax:2;
+  fRoom = r?r.room:(p.room||(ROOMS[0]&&ROOMS[0].id)||1); fCh = r?r.ch:'Directa';
+  $('fIn').value = r?r.in:(p.in||TODAY); $('fOut').value = r?r.out:addDays($('fIn').value,1);
+  $('fRate').value = r&&r.rate?r.rate.toLocaleString('es-CO'):''; $('fPaid').value = r&&r.paid?r.paid.toLocaleString('es-CO'):'';
+  $('fNotes').value = r?r.notes:''; updWa();
+  drawSegs(); updSum();
+  $('sheetBg').classList.add('on');
+  if (!r) setTimeout(()=>$('fName').focus(), 250);
+}
+function closeForm(){ $('sheetBg').classList.remove('on'); }
+$('fClose').onclick = closeForm;
+$('sheetBg').onclick = e => { if (e.target===$('sheetBg')) closeForm(); };
+$('fab').onclick = () => openForm(null, {});
+['fRate','fPaid'].forEach(k => $(k).oninput = e => { const n = num(e.target.value); e.target.value = n ? n.toLocaleString('es-CO') : ''; updSum(); });
+$('fIn').onchange = () => { if (!$('fOut').value || $('fOut').value <= $('fIn').value) $('fOut').value = addDays($('fIn').value,1); updSum(); };
+$('fOut').onchange = updSum;
+function updWa(){ $('fWa').innerHTML = $('fPhone').value.replace(/\D/g,'').length>=7 ? waLink($('fPhone').value,true) : ''; }
+$('fPhone').oninput = updWa;
+function updSum(){
+  const n = ($('fIn').value && $('fOut').value) ? diff($('fIn').value,$('fOut').value) : 0;
+  const t = Math.max(0,n) * num($('fRate').value), p = num($('fPaid').value);
+  $('fSum').innerHTML = `<div class="row"><span>Noches</span><span>${Math.max(0,n)}</span></div>
+    <div class="row"><span>Total</span><span>${money(t)}</span></div>
+    <div class="row"><span>Abono</span><span>${money(p)}</span></div>
+    <div class="row tot"><span>Saldo pendiente</span><span style="color:${t-p>0?'#A33A17':'#24573F'}">${money(Math.max(0,t-p))}</span></div>`;
+}
+function fail(msg){ $('fErr').textContent = msg; $('fErr').style.display='block'; $('form').scrollTop = 0; }
+function setBusy(b){ busy = b; $('fSave').disabled = b; $('fSave').textContent = b ? 'Guardando…' : 'Guardar'; $('fYes').disabled = b; }
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (busy) return;
+  const r = { name:$('fName').value.trim(), phone:$('fPhone').value.trim(), pax:+$('fPax').value||1,
+    room:fRoom, ch:fCh, in:$('fIn').value, out:$('fOut').value,
+    rate:num($('fRate').value), paid:num($('fPaid').value), notes:$('fNotes').value.trim() };
+  if (!r.name) return fail('Escribe el nombre del huésped.');
+  if (!r.in || !r.out || r.out <= r.in) return fail('La salida debe ser después de la llegada.');
+  const clash = state.res.find(x => x.id!==editId && x.room===r.room && x.in < r.out && x.out > r.in);
+  if (clash) return fail(`${roomName(r.room)} ya está ocupada por ${clash.name} (${fmtDay(clash.in)} → ${fmtDay(clash.out)}).`);
+  setBusy(true);
+  const res = editId
+    ? await sb.from('reservations').update(toDb(r)).eq('id', editId)
+    : await sb.from('reservations').insert(toDb(r));
+  setBusy(false);
+  if (res.error) {
+    if (res.error.code === '23P01') { fail(`${roomName(r.room)} ya está ocupada en esas fechas. Alguien la acaba de reservar desde otro celular.`); loadAll(); }
+    else fail('No se pudo guardar. Revisa el internet e intenta de nuevo.');
+    return;
+  }
+  const wasEdit = !!editId;
+  closeForm(); await loadAll(); toast(wasEdit?'Reserva actualizada':'Reserva guardada');
+};
+$('fDel').onclick = () => { $('fActions').style.display='none'; $('fConfirm').style.display='flex'; };
+$('fNo').onclick = () => { $('fActions').style.display='flex'; $('fConfirm').style.display='none'; };
+$('fYes').onclick = async () => {
+  if (busy) return;
+  setBusy(true);
+  const res = await sb.from('reservations').delete().eq('id', editId);
+  setBusy(false);
+  if (res.error) return fail('No se pudo eliminar. Revisa el internet e intenta de nuevo.');
+  closeForm(); await loadAll(); toast('Reserva eliminada');
+};
+
+/* ---------- util ---------- */
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+const WA_ICON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>';
+function waLink(p,big){ return p ? `<a class="wa${big?' big':''}" href="https://wa.me/${waNum(p)}" target="_blank" rel="noopener">${WA_ICON}${big?'Escribir por WhatsApp':'WhatsApp'}</a>` : ''; }
+function waNum(p){ let d = String(p).replace(/\D/g,''); if (d.length===10 && d[0]==='3') d = '57'+d; return d; }
+let tt; function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('on'),1800); }
+function render(){
+  if (!ROOMS.length) return;
+  const v = document.querySelector('.view.on').id;
+  if (v==='v-cal') renderCal(); else if (v==='v-hoy') renderHoy(); else renderList();
+}
+})();
+</script>
+</body>
+</html>
