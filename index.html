@@ -142,6 +142,19 @@ nav button.on{color:var(--terra);font-weight:700}
 .menu button{width:100%;text-align:left;padding:10px;border-radius:8px;font-size:14px;font-weight:700;color:#A33A17}
 .menu button:hover{background:#FDE7E1}
 header{position:relative}
+.bar.conflict{outline:3px solid #B3261E;outline-offset:-1px;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px)}
+.banner{background:#FFF8EE;border:1px solid #F2D9B5;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45}
+.banner b{display:block;margin-bottom:4px;font-size:14.5px}
+.banner .row b{margin:0}
+.banner.danger{background:#FDE7E1;border-color:#F3B8A6;color:#7E2A10}
+.banner .small,.small{font-size:12px;opacity:.85;margin-top:4px}
+.link{color:var(--terra);font-weight:700;font-size:12.5px;padding:2px 0}
+.tag{font-size:10.5px;font-weight:700;background:#FFF1D6;color:#8A5A00;border-radius:20px;padding:2px 7px;vertical-align:2px;margin-left:4px}
+.linkbox{font-size:12px;padding:9px 10px;flex:1;min-width:0;color:var(--muted)}
+.small-btn{padding:9px 12px;font-size:13px;flex:0 0 auto}
+.seg.locked button{opacity:.55;cursor:default}
+input:disabled{background:#F4EEE6;color:var(--muted)}
+.extnote{background:#EAF0FA;color:#1F4E9C;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px;display:none}
 @media (min-width:700px){main{max-width:900px;margin:0 auto}header{max-width:900px;margin:0 auto}}
 </style>
 </head>
@@ -170,6 +183,7 @@ header{position:relative}
 
 <main>
   <div class="loader" id="loader">Cargando reservas…</div>
+  <div id="banner"></div>
   <!-- CALENDARIO -->
   <section class="view on" id="v-cal">
     <div class="calnav">
@@ -202,6 +216,11 @@ header{position:relative}
     <div id="hoyBody"></div>
   </section>
 
+  <!-- CONEXIONES -->
+  <section class="view" id="v-con">
+    <div id="conBody"></div>
+  </section>
+
   <!-- RESERVAS -->
   <section class="view" id="v-res">
     <input class="search" id="q" placeholder="Buscar huésped o teléfono…">
@@ -216,6 +235,7 @@ header{position:relative}
   <button class="on" data-v="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
   <button data-v="hoy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Hoy</button>
   <button data-v="res"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>Reservas</button>
+  <button data-v="con"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Conexiones</button>
 </nav>
 </div>
 
@@ -228,6 +248,7 @@ header{position:relative}
       <button type="button" class="icon-btn" id="fClose" aria-label="Cerrar">✕</button>
     </div>
     <div class="err" id="fErr"></div>
+    <div class="extnote" id="fExtNote"></div>
     <div class="f"><label>Huésped</label><input id="fName" required placeholder="Nombre completo"></div>
     <div class="two">
       <div class="f"><label>Teléfono / WhatsApp</label><input id="fPhone" type="tel" placeholder="300 000 0000"></div>
@@ -285,9 +306,14 @@ const num = s => Number(String(s||'').replace(/[^\d]/g,'')) || 0;
 
 /* ---------- datos ---------- */
 let ROOMS = [];
-let state = { res: [], clean: {} };
-const fromDb = x => ({ id:x.id, room:x.room_id, in:x.check_in, out:x.check_out, name:x.guest_name, phone:x.phone||'',
-  pax:x.pax||1, ch:x.channel, rate:x.rate||0, paid:x.paid||0, notes:x.notes||'' });
+let state = { res: [], ext: [], clean: {}, alerts: [], sources: [], token: '' };
+const items = () => state.res.concat(state.ext);
+const isExt = r => r && r.kind === 'ext';
+const extFromDb = x => ({ id:x.id, kind:'ext', room:x.room_id, in:x.check_in, out:x.check_out,
+  name:x.guest_name||'', label:x.guest_name||('Reserva '+x.platform), phone:x.phone||'', pax:x.pax||1, ch:x.platform,
+  rate:x.rate||0, paid:x.paid||0, notes:x.notes||'' });
+const fromDb = x => ({ id:x.id, kind:'dir', room:x.room_id, in:x.check_in, out:x.check_out, name:x.guest_name, phone:x.phone||'',
+  pax:x.pax||1, ch:x.channel, rate:x.rate||0, paid:x.paid||0, notes:x.notes||'', label:x.guest_name });
 const toDb = r => ({ room_id:r.room, check_in:r.in, check_out:r.out, guest_name:r.name, phone:r.phone,
   pax:r.pax, channel:r.ch, rate:r.rate, paid:r.paid, notes:r.notes });
 const nights = r => diff(r.in, r.out);
@@ -295,20 +321,36 @@ const total = r => nights(r) * (r.rate||0);
 const saldo = r => Math.max(0, total(r) - (r.paid||0));
 const roomName = id => (ROOMS.find(x=>x.id===id)||{}).name || '';
 
+function conflicts(){
+  const all = items().filter(r => r.out > TODAY), out = [], ids = new Set();
+  for (let i=0;i<all.length;i++) for (let j=i+1;j<all.length;j++) {
+    const x = all[i], y = all[j];
+    if (x.room===y.room && x.in < y.out && y.in < x.out) { out.push([x,y]); ids.add(x.id); ids.add(y.id); }
+  }
+  return { pairs: out, ids };
+}
 let loading = false, reloadAgain = false;
 async function loadAll(){
   if (loading) { reloadAgain = true; return; }
   loading = true;
   try {
-    const [a,b,c] = await Promise.all([
+    const [a,b,c,d,e,f,g] = await Promise.all([
       sb.from('rooms').select('*').order('id'),
       sb.from('reservations').select('*'),
-      sb.from('cleaning').select('*')
+      sb.from('cleaning').select('*'),
+      sb.from('external_events').select('*').eq('cancelled', false),
+      sb.from('alerts').select('*').eq('seen', false).order('created_at', {ascending:false}).limit(20),
+      sb.from('ical_sources').select('id,room_id,platform,last_sync,last_error,last_error_at').order('id'),
+      sb.from('app_settings').select('value').eq('key','export_token')
     ]);
-    const err = a.error || b.error || c.error;
+    const err = a.error || b.error || c.error || d.error || e.error || f.error || g.error;
     if (err) throw err;
     ROOMS = a.data.map(x => ({id:x.id, name:x.name}));
     state.res = b.data.map(fromDb);
+    state.ext = d.data.map(extFromDb);
+    state.alerts = e.data;
+    state.sources = f.data;
+    state.token = (g.data[0]||{}).value || '';
     state.clean = {};
     c.data.forEach(x => state.clean[x.day+'_'+x.room_id] = true);
     TODAY = iso(new Date());
@@ -338,12 +380,14 @@ function enter(session){
   rt = sb.channel('cambios-hostal')
     .on('postgres_changes', {event:'*', schema:'public', table:'reservations'}, scheduleLoad)
     .on('postgres_changes', {event:'*', schema:'public', table:'cleaning'}, scheduleLoad)
+    .on('postgres_changes', {event:'*', schema:'public', table:'external_events'}, scheduleLoad)
+    .on('postgres_changes', {event:'*', schema:'public', table:'alerts'}, scheduleLoad)
     .subscribe();
 }
 function leave(){
   inside = false;
   if (rt) { sb.removeChannel(rt); rt = null; }
-  state = {res:[], clean:{}};
+  state = { res: [], ext: [], clean: {}, alerts: [], sources: [], token: '' };
   $('appView').style.display = 'none';
   $('loginView').style.display = 'flex';
 }
@@ -394,13 +438,14 @@ function renderCal(){
     return `<div class="day ${d===TODAY?'today':''} ${we(d)?'we':''}">${p.toLocaleDateString('es-CO',{weekday:'narrow'})}<b>${p.getDate()}</b></div>`;
   }).join('') + '</div>';
 
+  const CF = conflicts();
   ROOMS.forEach(room => {
     html += '<div class="lane">';
     days.forEach((d,i) => html += `<div class="cell ${we(d)?'we':''}" data-room="${room.id}" data-day="${d}" style="grid-column:${i+1}"></div>`);
-    state.res.filter(r => r.room===room.id && r.out>start && r.in<end).forEach(r => {
+    items().filter(r => r.room===room.id && r.out>start && r.in<end).forEach(r => {
       const s = Math.max(0, diff(start, r.in)), e = Math.min(DAYS_SHOWN, diff(start, r.out));
       const cl = (r.in<start?' cut-l':'') + (r.out>end?' cut-r':'');
-      html += `<div class="bar ${r.ch}${cl}" data-id="${r.id}" style="grid-column:${s+1} / ${e+1}">${saldo(r)>0?'<span class="dot"></span>':''}${esc(r.name.split(' ')[0])}</div>`;
+      html += `<div class="bar ${r.ch}${cl}${CF.ids.has(r.id)?' conflict':''}" data-id="${r.id}" style="grid-column:${s+1} / ${e+1}">${CF.ids.has(r.id)?'⚠️ ':''}${saldo(r)>0?'<span class="dot"></span>':''}${esc(isExt(r)&&!r.name?r.ch:r.label.split(' ')[0])}</div>`;
     });
     html += '</div>';
   });
@@ -410,10 +455,10 @@ function renderCal(){
 
   const from = TODAY, to = addDays(TODAY,14);
   let occN = 0;
-  state.res.forEach(r => { const s = r.in>from?r.in:from, e = r.out<to?r.out:to; if (e>s) occN += diff(s,e); });
+  items().forEach(r => { const s = r.in>from?r.in:from, e = r.out<to?r.out:to; if (e>s) occN += diff(s,e); });
   const pct = ROOMS.length ? Math.round(occN / (14*ROOMS.length) * 100) : 0;
-  const tonight = state.res.filter(r => r.in<=TODAY && r.out>TODAY).length;
-  const pend = state.res.filter(r => r.out>=TODAY).reduce((a,r)=>a+saldo(r),0);
+  const tonight = items().filter(r => r.in<=TODAY && r.out>TODAY).length;
+  const pend = items().filter(r => r.out>=TODAY).reduce((a,r)=>a+saldo(r),0);
   $('occ').innerHTML = `<div><b>${tonight}/${ROOMS.length}</b><span>Ocupadas hoy</span></div>
     <div><b>${pct}%</b><span>Ocupación 14 días</span></div>
     <div><b style="font-size:15px;line-height:23px">${money(pend)}</b><span>Saldos por cobrar</span></div>`;
@@ -429,7 +474,7 @@ function itemHTML(r, extra){
   const s = saldo(r);
   return `<div class="item" data-id="${r.id}">
     <div class="ch ${r.ch}"></div>
-    <div class="info"><div class="nm">${esc(r.name)}</div>
+    <div class="info"><div class="nm">${esc(r.label)}${isExt(r)&&!r.name?' <span class="tag">completar datos</span>':''}</div>
       <div class="meta">${esc(roomName(r.room))} · ${nights(r)} noche${nights(r)>1?'s':''} · ${r.pax||1} pers · ${r.ch}</div>
       ${r.phone?`<div>${waLink(r.phone)}</div>`:''}
       ${r.notes?`<div class="meta">📝 ${esc(r.notes)}</div>`:''}
@@ -440,10 +485,11 @@ function itemHTML(r, extra){
 }
 function renderHoy(){
   $('hDate').value = hDay;
-  const arr = state.res.filter(r => r.in===hDay);
-  const dep = state.res.filter(r => r.out===hDay);
-  const inh = state.res.filter(r => r.in<hDay && r.out>hDay);
-  const free = ROOMS.filter(rm => !state.res.some(r => r.room===rm.id && r.in<=hDay && r.out>hDay));
+  const all = items();
+  const arr = all.filter(r => r.in===hDay);
+  const dep = all.filter(r => r.out===hDay);
+  const inh = all.filter(r => r.in<hDay && r.out>hDay);
+  const free = ROOMS.filter(rm => !all.some(r => r.room===rm.id && r.in<=hDay && r.out>hDay));
   const label = hDay===TODAY ? 'Hoy' : fmtDay(hDay);
   let h = `<div class="card row between"><div><div style="font-weight:700;font-size:17px">${label}</div>
     <div class="sub">${arr.length} llegada${arr.length!==1?'s':''} · ${dep.length} salida${dep.length!==1?'s':''} · ${free.length} libre${free.length!==1?'s':''}</div></div></div>`;
@@ -475,7 +521,7 @@ function renderList(){
   $('chips').innerHTML = Object.entries(FILTERS).map(([k,v]) => `<button class="chip ${filter===k?'on':''}" data-f="${k}">${v}</button>`).join('');
   $('chips').querySelectorAll('.chip').forEach(c => c.onclick = () => { filter = c.dataset.f; renderList(); });
   const q = $('q').value.trim().toLowerCase();
-  let list = state.res.filter(r => !q || r.name.toLowerCase().includes(q) || (r.phone||'').includes(q));
+  let list = items().filter(r => !q || r.label.toLowerCase().includes(q) || (r.phone||'').includes(q));
   if (filter==='proximas') list = list.filter(r => r.out>=TODAY);
   if (filter==='saldo') list = list.filter(r => saldo(r)>0);
   if (filter==='pasadas') list = list.filter(r => r.out<TODAY);
@@ -483,7 +529,7 @@ function renderList(){
   $('resList').innerHTML = list.length ? list.map(r => {
     const s = saldo(r);
     return `<div class="item" data-id="${r.id}"><div class="ch ${r.ch}"></div>
-      <div class="info"><div class="nm">${esc(r.name)}</div>
+      <div class="info"><div class="nm">${esc(r.label)}${isExt(r)&&!r.name?' <span class="tag">completar datos</span>':''}</div>
       <div class="meta">${fmtDay(r.in)} → ${fmtDay(r.out)}</div>
       <div class="meta">${esc(roomName(r.room))} · ${r.ch} · Total ${money(total(r))}</div>${r.phone?`<div>${waLink(r.phone)}</div>`:''}</div>
       ${s>0?`<span class="pill debe">Debe ${money(s)}</span>`:`<span class="pill ok">Pagado</span>`}</div>`;
@@ -493,10 +539,12 @@ function renderList(){
 function bindItems(root){ root.querySelectorAll('.item[data-id]').forEach(el => el.onclick = e => { if (e.target.closest('a')) return; openForm(el.dataset.id); }); }
 
 /* ---------- formulario ---------- */
-let editId = null, fRoom = 1, fCh = 'Directa', busy = false;
-function seg(el, items, cur, cb, colorize){
-  el.innerHTML = items.map(([v,l]) => `<button type="button" data-v="${v}" class="${String(v)===String(cur)?'on '+(colorize?v:''):''}" style="${String(v)===String(cur)&&!colorize?'background:var(--terra)':''}">${esc(l)}</button>`).join('');
-  el.querySelectorAll('button').forEach(b => b.onclick = () => { cb(b.dataset.v); });
+let editId = null, editKind = 'dir', fRoom = 1, fCh = 'Directa', busy = false;
+function seg(el, opts, cur, cb, colorize){
+  const locked = editKind==='ext';
+  el.classList.toggle('locked', locked);
+  el.innerHTML = opts.map(([v,l]) => `<button type="button" data-v="${v}" class="${String(v)===String(cur)?'on '+(colorize?v:''):''}" style="${String(v)===String(cur)&&!colorize?'background:var(--terra)':''}">${esc(l)}</button>`).join('');
+  el.querySelectorAll('button').forEach(b => b.onclick = () => { if (!locked) cb(b.dataset.v); });
 }
 function drawSegs(){
   seg($('fRoom'), ROOMS.map(r=>[r.id,r.name]), fRoom, v => { fRoom = +v; drawSegs(); });
@@ -505,9 +553,13 @@ function drawSegs(){
 function openForm(id, preset){
   editId = id; $('fErr').style.display='none';
   $('fActions').style.display='flex'; $('fConfirm').style.display='none';
-  const r = id ? state.res.find(x=>x.id===id) : null;
+  const r = id ? items().find(x=>x.id===id) : null;
+  editKind = isExt(r) ? 'ext' : 'dir';
+  $('fExtNote').style.display = editKind==='ext' ? 'block' : 'none';
+  if (r && editKind==='ext') $('fExtNote').textContent = `Esta reserva viene de ${r.ch}. Las fechas y la habitación se cambian en ${r.ch}; aquí puedes completar los datos del huésped.`;
+  $('fIn').disabled = $('fOut').disabled = editKind==='ext';
   $('fTitle').textContent = r ? 'Editar reserva' : 'Nueva reserva';
-  $('fDel').style.display = r ? 'block' : 'none';
+  $('fDel').style.display = r && editKind==='dir' ? 'block' : 'none';
   const p = preset || {};
   $('fName').value = r?r.name:''; $('fPhone').value = r?r.phone:''; $('fPax').value = r?r.pax:2;
   fRoom = r?r.room:(p.room||(ROOMS[0]&&ROOMS[0].id)||1); fCh = r?r.ch:'Directa';
@@ -543,10 +595,19 @@ $('form').onsubmit = async e => {
   const r = { name:$('fName').value.trim(), phone:$('fPhone').value.trim(), pax:+$('fPax').value||1,
     room:fRoom, ch:fCh, in:$('fIn').value, out:$('fOut').value,
     rate:num($('fRate').value), paid:num($('fPaid').value), notes:$('fNotes').value.trim() };
+  if (editKind==='ext') {
+    setBusy(true);
+    const ex = items().find(x=>x.id===editId);
+    const resp = await sb.from('external_events').update({ guest_name:r.name, phone:r.phone, pax:r.pax, rate:r.rate, paid:r.paid, notes:r.notes }).eq('id', editId);
+    setBusy(false);
+    if (resp.error) return fail('No se pudo guardar. Revisa el internet e intenta de nuevo.');
+    closeForm(); await loadAll(); toast('Datos guardados');
+    return;
+  }
   if (!r.name) return fail('Escribe el nombre del huésped.');
   if (!r.in || !r.out || r.out <= r.in) return fail('La salida debe ser después de la llegada.');
-  const clash = state.res.find(x => x.id!==editId && x.room===r.room && x.in < r.out && x.out > r.in);
-  if (clash) return fail(`${roomName(r.room)} ya está ocupada por ${clash.name} (${fmtDay(clash.in)} → ${fmtDay(clash.out)}).`);
+  const clash = items().find(x => x.id!==editId && x.room===r.room && x.in < r.out && x.out > r.in);
+  if (clash) return fail(`${roomName(r.room)} ya está ocupada por ${isExt(clash)&&!clash.name?'una reserva de '+clash.ch:clash.label} (${fmtDay(clash.in)} → ${fmtDay(clash.out)}).`);
   setBusy(true);
   const res = editId
     ? await sb.from('reservations').update(toDb(r)).eq('id', editId)
@@ -571,6 +632,58 @@ $('fYes').onclick = async () => {
   closeForm(); await loadAll(); toast('Reserva eliminada');
 };
 
+/* ---------- avisos ---------- */
+function renderBanner(CF){
+  let h = '';
+  if (CF.pairs.length) {
+    h += `<div class="banner danger"><b>⚠️ ${CF.pairs.length===1?'Hay un cruce de reservas':'Hay '+CF.pairs.length+' cruces de reservas'}</b>` +
+      CF.pairs.map(([x,y]) => `<div>${esc(roomName(x.room))}: ${esc(isExt(x)&&!x.name?x.ch:x.label)} y ${esc(isExt(y)&&!y.name?y.ch:y.label)} (${fmtDay(x.in>y.in?x.in:y.in)} → ${fmtDay(x.out<y.out?x.out:y.out)})</div>`).join('') +
+      `<div class="small">Cierra las fechas en la otra plataforma y reubica a uno de los huéspedes.</div></div>`;
+  }
+  const al = state.alerts.filter(a => a.kind!=='cruce');
+  if (al.length) {
+    h += `<div class="banner"><div class="row between"><b>🔔 Novedades</b><button class="link" id="seenAll">Marcar como vistas</button></div>` +
+      al.slice(0,5).map(a => `<div>${esc(a.message)}</div>`).join('') + (al.length>5?`<div class="small">y ${al.length-5} más…</div>`:'') + `</div>`;
+  }
+  $('banner').innerHTML = h;
+  const b = $('seenAll');
+  if (b) b.onclick = async () => {
+    const ids = state.alerts.filter(a => a.kind!=='cruce').map(a => a.id);
+    state.alerts = state.alerts.filter(a => a.kind==='cruce'); renderBanner(conflicts());
+    await sb.from('alerts').update({seen:true}).in('id', ids);
+  };
+}
+const FN = SUPABASE_URL + '/functions/v1/calendario/';
+function ago(t){
+  if (!t) return null;
+  const m = Math.round((Date.now() - new Date(t)) / 60000);
+  return m < 1 ? 'hace menos de 1 min' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m/60)} h` : `hace ${Math.round(m/1440)} días`;
+}
+function renderCon(){
+  let h = '<div class="sec">Booking y Airbnb → App</div>';
+  h += state.sources.map(s => {
+    const bad = s.last_error && (!s.last_sync || new Date(s.last_error_at) > new Date(s.last_sync));
+    return `<div class="item"><div class="ch ${s.platform}"></div><div class="info"><div class="nm">${esc(roomName(s.room_id))} · ${s.platform}</div>
+      <div class="meta">${bad ? '⚠️ Error: '+esc(s.last_error) : s.last_sync ? 'Leído '+ago(s.last_sync) : 'Todavía no se ha leído'}</div></div>
+      <span class="pill ${bad||!s.last_sync?'debe':'ok'}">${bad?'Falla':s.last_sync?'OK':'Esperando'}</span></div>`;
+  }).join('') || '<div class="empty">Sin conexiones</div>';
+  h += '<div class="sec">App → Booking y Airbnb</div><div class="hint" style="margin-top:0">Copia cada enlace y pégalo en la plataforma, en la habitación indicada, como calendario importado.</div>';
+  h += state.sources.map(s => {
+    const url = state.token ? `${FN}${s.room_id}-${s.platform.toLowerCase()}.ics?t=${state.token}` : '';
+    const where = s.platform==='Booking' ? 'Booking → Tarifas y disponibilidad → Sincronizar calendarios → '+roomName(s.room_id)+' → Importar'
+      : 'Airbnb → Calendario → '+roomName(s.room_id)+' → Disponibilidad → Conectar calendarios → Importar';
+    return `<div class="card"><div class="nm" style="font-weight:700">${esc(roomName(s.room_id))} → ${s.platform}</div>
+      <div class="meta" style="font-size:12.5px;color:var(--muted);margin:4px 0 8px">Pegar en: ${esc(where)}</div>
+      <div class="row"><input class="linkbox" readonly value="${esc(url)}"><button class="btn small-btn" data-copy="${esc(url)}">Copiar</button></div></div>`;
+  }).join('');
+  $('conBody').innerHTML = h;
+  $('conBody').querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Enlace copiado'); }
+    catch(e) { const i = b.previousElementSibling; i.select(); toast('Selecciónalo y cópialo'); }
+  });
+  $('conBody').querySelectorAll('.linkbox').forEach(i => i.onclick = () => i.select());
+}
+
 /* ---------- util ---------- */
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const WA_ICON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>';
@@ -579,8 +692,9 @@ function waNum(p){ let d = String(p).replace(/\D/g,''); if (d.length===10 && d[0
 let tt; function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('on'),1800); }
 function render(){
   if (!ROOMS.length) return;
+  renderBanner(conflicts());
   const v = document.querySelector('.view.on').id;
-  if (v==='v-cal') renderCal(); else if (v==='v-hoy') renderHoy(); else renderList();
+  if (v==='v-cal') renderCal(); else if (v==='v-hoy') renderHoy(); else if (v==='v-con') renderCon(); else renderList();
 }
 })();
 </script>
