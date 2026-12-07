@@ -142,6 +142,10 @@ nav button.on{color:var(--terra);font-weight:700}
 .menu button{width:100%;text-align:left;padding:10px;border-radius:8px;font-size:14px;font-weight:700;color:#A33A17}
 .menu button:hover{background:#FDE7E1}
 header{position:relative}
+.biztabs{display:flex;gap:6px;padding:0 14px 10px;max-width:900px;margin:0 auto}
+.biztabs:empty{display:none}
+.biztabs button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 6px;font-weight:700;font-size:14px;color:var(--muted)}
+.biztabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .bar.conflict{outline:3px solid #B3261E;outline-offset:-1px;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.18) 0 6px,transparent 6px 12px)}
 .banner{background:#FFF8EE;border:1px solid #F2D9B5;border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13.5px;line-height:1.45}
 .banner b{display:block;margin-bottom:4px;font-size:14.5px}
@@ -163,7 +167,7 @@ input:disabled{background:#F4EEE6;color:var(--muted)}
   <form id="loginForm" autocomplete="on">
     <div class="brand row">
       <div class="logo"><span>A</span></div>
-      <div><h1>Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
+      <div><h1>Reservas</h1><div class="sub">Afro Hostel · Verano</div></div>
     </div>
     <div class="err" id="loginErr"></div>
     <div class="f"><label>Correo</label><input id="lEmail" type="email" autocomplete="username" required></div>
@@ -174,12 +178,13 @@ input:disabled{background:#F4EEE6;color:var(--muted)}
 <div id="appView" style="display:none">
 <header>
   <div class="brand">
-    <div class="logo"><span>A</span></div>
-    <div><h1>Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
+    <div class="logo"><span id="bizLogo">A</span></div>
+    <div><h1 id="bizName">Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
   </div>
   <button class="icon-btn" id="logout" aria-label="Cuenta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
   <div class="menu" id="menu"><div class="who" id="who"></div><button id="doLogout">Cerrar sesión</button></div>
 </header>
+<div class="biztabs" id="bizTabs"></div>
 
 <main>
   <div class="loader" id="loader">Cargando reservas…</div>
@@ -305,9 +310,11 @@ const money = n => '$' + Math.round(n||0).toLocaleString('es-CO');
 const num = s => Number(String(s||'').replace(/[^\d]/g,'')) || 0;
 
 /* ---------- datos ---------- */
-let ROOMS = [];
+let ROOMS = [], ALL_ROOMS = [], BIZ = [], bizId = null;
+try { bizId = Number(localStorage.getItem('afro-biz')) || null; } catch(e) {}
+const inBiz = r => ROOMS.some(x => x.id === r.room);
 let state = { res: [], ext: [], clean: {}, alerts: [], sources: [], token: '' };
-const items = () => state.res.concat(state.ext);
+const items = () => state.res.concat(state.ext).filter(inBiz);
 const isExt = r => r && r.kind === 'ext';
 const extFromDb = x => ({ id:x.id, kind:'ext', room:x.room_id, in:x.check_in, out:x.check_out,
   name:x.guest_name||'', label:x.guest_name||('Reserva '+x.platform), phone:x.phone||'', pax:x.pax||1, ch:x.platform,
@@ -319,7 +326,7 @@ const toDb = r => ({ room_id:r.room, check_in:r.in, check_out:r.out, guest_name:
 const nights = r => diff(r.in, r.out);
 const total = r => nights(r) * (r.rate||0);
 const saldo = r => Math.max(0, total(r) - (r.paid||0));
-const roomName = id => (ROOMS.find(x=>x.id===id)||{}).name || '';
+const roomName = id => (ALL_ROOMS.find(x=>x.id===id)||{}).name || '';
 
 function conflicts(){
   const all = items().filter(r => r.out > TODAY), out = [], ids = new Set();
@@ -334,18 +341,22 @@ async function loadAll(){
   if (loading) { reloadAgain = true; return; }
   loading = true;
   try {
-    const [a,b,c,d,e,f,g] = await Promise.all([
+    const [a,b,c,d,e,f,g,bz] = await Promise.all([
       sb.from('rooms').select('*').order('id'),
       sb.from('reservations').select('*'),
       sb.from('cleaning').select('*'),
       sb.from('external_events').select('*').eq('cancelled', false),
       sb.from('alerts').select('*').eq('seen', false).order('created_at', {ascending:false}).limit(20),
       sb.from('ical_sources').select('id,room_id,platform,last_sync,last_error,last_error_at').order('id'),
-      sb.from('app_settings').select('value').eq('key','export_token')
+      sb.from('app_settings').select('value').eq('key','export_token'),
+      sb.from('businesses').select('*').order('id')
     ]);
-    const err = a.error || b.error || c.error || d.error || e.error || f.error || g.error;
+    const err = a.error || b.error || c.error || d.error || e.error || f.error || g.error || bz.error;
     if (err) throw err;
-    ROOMS = a.data.map(x => ({id:x.id, name:x.name}));
+    ALL_ROOMS = a.data.map(x => ({id:x.id, name:x.name, biz:x.business_id}));
+    BIZ = bz.data;
+    if (!BIZ.some(x => x.id === bizId)) bizId = BIZ.length ? BIZ[0].id : null;
+    applyBiz();
     state.res = b.data.map(fromDb);
     state.ext = d.data.map(extFromDb);
     state.alerts = e.data;
@@ -632,6 +643,22 @@ $('fYes').onclick = async () => {
   closeForm(); await loadAll(); toast('Reserva eliminada');
 };
 
+/* ---------- negocios ---------- */
+function applyBiz(){
+  ROOMS = ALL_ROOMS.filter(r => r.biz === bizId);
+  const b = BIZ.find(x => x.id === bizId);
+  const name = b ? b.name : 'Reservas';
+  $('bizName').textContent = name;
+  $('bizLogo').textContent = name.charAt(0).toUpperCase();
+  document.title = name + ' · Ocupación';
+  $('bizTabs').innerHTML = BIZ.length > 1 ? BIZ.map(x => `<button class="${x.id===bizId?'on':''}" data-b="${x.id}">${esc(x.name)}</button>`).join('') : '';
+  $('bizTabs').querySelectorAll('button').forEach(btn => btn.onclick = () => {
+    bizId = Number(btn.dataset.b);
+    try { localStorage.setItem('afro-biz', String(bizId)); } catch(e) {}
+    applyBiz(); render();
+  });
+}
+
 /* ---------- avisos ---------- */
 function renderBanner(CF){
   let h = '';
@@ -640,7 +667,8 @@ function renderBanner(CF){
       CF.pairs.map(([x,y]) => `<div>${esc(roomName(x.room))}: ${esc(isExt(x)&&!x.name?x.ch:x.label)} y ${esc(isExt(y)&&!y.name?y.ch:y.label)} (${fmtDay(x.in>y.in?x.in:y.in)} → ${fmtDay(x.out<y.out?x.out:y.out)})</div>`).join('') +
       `<div class="small">Cierra las fechas en la otra plataforma y reubica a uno de los huéspedes.</div></div>`;
   }
-  const al = state.alerts.filter(a => a.kind!=='cruce');
+  const names = ROOMS.map(r => r.name);
+  const al = state.alerts.filter(a => a.kind!=='cruce' && names.some(n => a.message.includes(n)));
   if (al.length) {
     h += `<div class="banner"><div class="row between"><b>🔔 Novedades</b><button class="link" id="seenAll">Marcar como vistas</button></div>` +
       al.slice(0,5).map(a => `<div>${esc(a.message)}</div>`).join('') + (al.length>5?`<div class="small">y ${al.length-5} más…</div>`:'') + `</div>`;
@@ -648,8 +676,8 @@ function renderBanner(CF){
   $('banner').innerHTML = h;
   const b = $('seenAll');
   if (b) b.onclick = async () => {
-    const ids = state.alerts.filter(a => a.kind!=='cruce').map(a => a.id);
-    state.alerts = state.alerts.filter(a => a.kind==='cruce'); renderBanner(conflicts());
+    const ids = al.map(a => a.id);
+    state.alerts = state.alerts.filter(a => !ids.includes(a.id)); renderBanner(conflicts());
     await sb.from('alerts').update({seen:true}).in('id', ids);
   };
 }
@@ -660,15 +688,17 @@ function ago(t){
   return m < 1 ? 'hace menos de 1 min' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m/60)} h` : `hace ${Math.round(m/1440)} días`;
 }
 function renderCon(){
+  const srcs = state.sources.filter(s => ROOMS.some(r => r.id === s.room_id));
   let h = '<div class="sec">Booking y Airbnb → App</div>';
-  h += state.sources.map(s => {
+  h += srcs.map(s => {
     const bad = s.last_error && (!s.last_sync || new Date(s.last_error_at) > new Date(s.last_sync));
     return `<div class="item"><div class="ch ${s.platform}"></div><div class="info"><div class="nm">${esc(roomName(s.room_id))} · ${s.platform}</div>
       <div class="meta">${bad ? '⚠️ Error: '+esc(s.last_error) : s.last_sync ? 'Leído '+ago(s.last_sync) : 'Todavía no se ha leído'}</div></div>
       <span class="pill ${bad||!s.last_sync?'debe':'ok'}">${bad?'Falla':s.last_sync?'OK':'Esperando'}</span></div>`;
-  }).join('') || '<div class="empty">Sin conexiones</div>';
+  }).join('') || '<div class="empty">Este negocio todavía no tiene unidades conectadas a Booking ni Airbnb.</div>';
+  if (!srcs.length) { $('conBody').innerHTML = h; return; }
   h += '<div class="sec">App → Booking y Airbnb</div><div class="hint" style="margin-top:0">Copia cada enlace y pégalo en la plataforma, en la habitación indicada, como calendario importado.</div>';
-  h += state.sources.map(s => {
+  h += srcs.map(s => {
     const url = state.token ? `${FN}${s.room_id}-${s.platform.toLowerCase()}.ics?t=${state.token}` : '';
     const where = s.platform==='Booking' ? 'Booking → Tarifas y disponibilidad → Sincronizar calendarios → '+roomName(s.room_id)+' → Importar'
       : 'Airbnb → Calendario → '+roomName(s.room_id)+' → Disponibilidad → Conectar calendarios → Importar';
