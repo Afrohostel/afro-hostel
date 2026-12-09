@@ -142,6 +142,11 @@ nav button.on{color:var(--terra);font-weight:700}
 .menu button{width:100%;text-align:left;padding:10px;border-radius:8px;font-size:14px;font-weight:700;color:#A33A17}
 .menu button:hover{background:#FDE7E1}
 header{position:relative}
+.uacts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip.danger{color:#A33A17;border-color:#F3B8A6}
+.okmsg{background:#E2F1E8;color:#24573F;border-radius:10px;padding:10px 12px;font-size:13.5px;margin-bottom:12px}
+.menu .mitem{color:var(--ink)}
+.menu .mitem:hover{background:#F4EEE6}
 body.reader .owner-only{display:none!important}
 textarea:disabled{background:#F4EEE6;color:var(--muted)}
 .biztabs{display:flex;gap:6px;padding:0 14px 10px;max-width:900px;margin:0 auto}
@@ -184,7 +189,7 @@ input:disabled{background:#F4EEE6;color:var(--muted)}
     <div><h1 id="bizName">Afro Hostel</h1><div class="sub">Necoclí · Ocupación</div></div>
   </div>
   <button class="icon-btn" id="logout" aria-label="Cuenta"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></button>
-  <div class="menu" id="menu"><div class="who" id="who"></div><button id="doLogout">Cerrar sesión</button></div>
+  <div class="menu" id="menu"><div class="who" id="who"></div><button class="mitem owner-only" id="goUsers">👥 Usuarios</button><button id="doLogout">Cerrar sesión</button></div>
 </header>
 <div class="biztabs" id="bizTabs"></div>
 
@@ -221,6 +226,22 @@ input:disabled{background:#F4EEE6;color:var(--muted)}
       <button class="icon-btn" id="hNext">›</button>
     </div>
     <div id="hoyBody"></div>
+  </section>
+
+  <!-- USUARIOS -->
+  <section class="view" id="v-usr">
+    <div class="sec" style="margin-top:4px">Nuevo usuario</div>
+    <form class="card" id="uForm" autocomplete="off">
+      <div class="f"><label>Correo</label><input id="uEmail" type="email" required></div>
+      <div class="two">
+        <div class="f"><label>Contraseña</label><input id="uPass" type="text" minlength="6" required placeholder="Mínimo 6 caracteres"></div>
+        <div class="f"><label>Rol</label><select id="uRole"><option value="reader">Lector (solo ver)</option><option value="owner">Dueño (todo)</option></select></div>
+      </div>
+      <button class="btn" id="uCreate" type="submit" style="width:100%">Crear usuario</button>
+    </form>
+    <div class="err" id="uMsg"></div>
+    <div class="sec">Usuarios</div>
+    <div id="uList"></div>
   </section>
 
   <!-- CONEXIONES -->
@@ -428,6 +449,7 @@ $('loginForm').onsubmit = async e => {
   } else { $('lPass').value = ''; }
 };
 $('logout').onclick = () => { $('menu').classList.toggle('on'); };
+$('goUsers').onclick = () => { $('menu').classList.remove('on'); show('usr'); loadUsers(); };
 $('doLogout').onclick = async () => { $('menu').classList.remove('on'); await sb.auth.signOut(); };
 document.addEventListener('click', e => { if (!e.target.closest('#logout') && !e.target.closest('#menu')) $('menu').classList.remove('on'); });
 
@@ -436,6 +458,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.da
 function show(v){
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.v===v));
   document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id==='v-'+v));
+  $('fab').style.display = (v==='usr'||v==='con') ? 'none' : '';
   render();
 }
 
@@ -731,6 +754,70 @@ function renderCon(){
   $('conBody').querySelectorAll('.linkbox').forEach(i => i.onclick = () => i.select());
 }
 
+/* ---------- usuarios (solo dueño) ---------- */
+async function callUsers(body){
+  const { data, error } = await sb.functions.invoke('usuarios', { body });
+  if (error) {
+    let msg = 'No se pudo completar. Revisa el internet e intenta de nuevo.';
+    try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch(e) {}
+    throw new Error(msg);
+  }
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+let USERS = [];
+function usrMsg(t, ok){ const m = $('uMsg'); m.textContent = t; m.className = ok ? 'okmsg' : 'err'; m.style.display = t ? 'block' : 'none'; }
+async function loadUsers(){
+  $('uList').innerHTML = '<div class="loader" style="display:block">Cargando usuarios…</div>';
+  try { USERS = (await callUsers({ action:'list' })).users || []; renderUsers(); }
+  catch(e) { $('uList').innerHTML = ''; usrMsg(e.message); }
+}
+function renderUsers(){
+  $('uList').innerHTML = USERS.map(u => `<div class="card" data-u="${u.id}">
+    <div class="row between"><div style="min-width:0"><div class="nm" style="font-weight:700;overflow:hidden;text-overflow:ellipsis">${esc(u.email)}${u.me?' <span class="tag">tú</span>':''}</div>
+      <div class="meta" style="font-size:12.5px;color:var(--muted)">${u.last_sign_in_at ? 'Último ingreso '+ago(u.last_sign_in_at) : 'Todavía no ha entrado'}</div></div>
+      <span class="pill ${u.role==='owner'?'ok':''}" style="${u.role==='owner'?'':'background:#EAF0FA;color:#1F4E9C'}">${u.role==='owner'?'Dueño':'Lector'}</span></div>
+    ${u.me ? '' : `<div class="uacts">
+      <button class="chip" data-act="role">${u.role==='owner'?'Pasar a lector':'Hacer dueño'}</button>
+      <button class="chip" data-act="pass">Cambiar contraseña</button>
+      <button class="chip danger" data-act="del">Eliminar</button></div>
+      <div class="uextra"></div>`}
+  </div>`).join('') || '<div class="empty">No hay usuarios</div>';
+  $('uList').querySelectorAll('[data-act]').forEach(b => b.onclick = () => userAction(b.closest('[data-u]').dataset.u, b.dataset.act, b.closest('[data-u]').querySelector('.uextra')));
+}
+async function userAction(id, act, box){
+  const u = USERS.find(x => x.id === id); usrMsg('');
+  if (act === 'role') {
+    try { await callUsers({ action:'set_role', user_id:id, role: u.role==='owner'?'reader':'owner' }); usrMsg(`${u.email} ahora es ${u.role==='owner'?'lector':'dueño'}.`, true); loadUsers(); }
+    catch(e) { usrMsg(e.message); }
+  } else if (act === 'pass') {
+    box.innerHTML = `<div class="row" style="margin-top:8px"><input type="text" placeholder="Nueva contraseña (mín. 6)" autocomplete="off"><button class="btn small-btn">Guardar</button></div>`;
+    box.querySelector('button').onclick = async () => {
+      const p = box.querySelector('input').value;
+      try { await callUsers({ action:'set_password', user_id:id, password:p }); box.innerHTML=''; usrMsg(`Contraseña de ${u.email} cambiada. Pásasela por un medio privado.`, true); }
+      catch(e) { usrMsg(e.message); }
+    };
+  } else if (act === 'del') {
+    box.innerHTML = `<div class="row" style="margin-top:8px;gap:8px"><span style="flex:1;font-size:13px">¿Eliminar a ${esc(u.email)}? Ya no podrá entrar.</span><button class="btn ghost small-btn">No</button><button class="btn danger small-btn">Sí, eliminar</button></div>`;
+    const [no, yes] = box.querySelectorAll('button');
+    no.onclick = () => box.innerHTML = '';
+    yes.onclick = async () => {
+      try { await callUsers({ action:'delete', user_id:id }); usrMsg(`${u.email} fue eliminado.`, true); loadUsers(); }
+      catch(e) { usrMsg(e.message); }
+    };
+  }
+}
+$('uForm').onsubmit = async e => {
+  e.preventDefault(); usrMsg('');
+  const btn = $('uCreate'); btn.disabled = true; btn.textContent = 'Creando…';
+  try {
+    await callUsers({ action:'create', email:$('uEmail').value, password:$('uPass').value, role:$('uRole').value });
+    usrMsg(`Usuario ${$('uEmail').value} creado como ${$('uRole').value==='owner'?'dueño':'lector'}. Ya puede entrar a la app.`, true);
+    $('uEmail').value = ''; $('uPass').value = ''; $('uRole').value = 'reader'; loadUsers();
+  } catch(err) { usrMsg(err.message); }
+  btn.disabled = false; btn.textContent = 'Crear usuario';
+};
+
 /* ---------- util ---------- */
 function esc(s){ return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 const WA_ICON='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.2c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.4.6-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg>';
@@ -741,6 +828,7 @@ function render(){
   if (!ROOMS.length) return;
   renderBanner(conflicts());
   const v = document.querySelector('.view.on').id;
+  if (v==='v-usr') return;
   if (v==='v-cal') renderCal(); else if (v==='v-hoy') renderHoy(); else if (v==='v-con') renderCon(); else renderList();
 }
 })();
